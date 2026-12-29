@@ -1,0 +1,59 @@
+{
+    "ss.lv": {
+        "type": "xpath",
+        "xpath": [
+            "\/\/*[@id='msg_div_msg']\/\/*[contains(concat(' ',normalize-space(@class),' '),' options_list ')]",
+            "\/\/*[@id='msg_div_msg']\/\/*[contains(concat(' ',normalize-space(@class),' '),' ads_price ')]\/ancestor::table[1]",
+            "div[@id='content_main_div']\/div[@id='msg_div_preload']",
+            "div[@id='content_main_div']\/div[@id='tr_foto']",
+            "div[@id='content_main_div']\/div[@id='msg_div_msg']->plain_text"
+        ],
+        "cleanup": [
+            "div[@id='msg_div_map']",
+            "div[@id='tr_cont']"
+        ],
+        "modify": [
+            {
+                "type": "replace",
+                "search": "<div class=\"pic_dv_thumbnail\">",
+                "replace": "<div class=\"material-icons\">"
+            },
+            {
+                "type": "regex",
+                "pattern": "\/<a[^>]*>\\s*<img[^>]*octa_logo\\.png[^>]*>\\s*\u0420\u0430\u0441\u0441\u0447\u0438\u0442\u0430\u0442\u044c \u0441\u0442\u0440\u0430\u0445\u043e\u0432\u043a\u0443\\s*<\\\/a>\/iu",
+                "replace": ""
+            },
+            {
+                "type": "regex",
+                "pattern": "\/\\s+title=\"[^\"]*\"\/i",
+                "replace": ""
+            },
+            {
+                "type": "regex",
+                "pattern": "\/\\s+alt=\"[^\"]*\"\/i",
+                "replace": ""
+            },
+            {
+                "type": "regex",
+                "pattern": "\/\\s+target=\"[^\"]*\"\/i",
+                "replace": ""
+            },
+            {
+                "type": "regex",
+                "pattern": "\/\\s+referrerpolicy=\"[^\"]*\"\/i",
+                "replace": ""
+            },
+            {
+                "type": "regex",
+                "pattern": "\/\\s+loading=\"[^\"]*\"\/i",
+                "replace": ""
+            },
+            {
+                "type": "regex",
+                "pattern": "\/(<div\\b(?=[^>]*\\bid=\"content_sys_div_msg\")[^>]*)\\s+style=\"[^\"]*\"([^>]*>)\/i",
+                "replace": "$1$2"
+            }
+        ],
+        "keep_css_classes": true
+    }
+}
