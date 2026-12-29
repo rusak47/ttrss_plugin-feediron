@@ -48,6 +48,7 @@ class Feediron extends Plugin implements IHandler
     $this->host = $host;
     $host->add_hook($host::HOOK_PREFS_TABS, $this);
     $host->add_hook($host::HOOK_ARTICLE_FILTER, $this);
+    $host->add_hook($host::HOOK_SANITIZE, $this);
   }
 
   // Required API, Django...
@@ -118,6 +119,21 @@ class Feediron extends Plugin implements IHandler
     }
 
     return $article;
+  }
+
+  // Preserve class attributes for recipes with keep_css_classes
+  function hook_sanitize($doc, $site_url, $allowed_elements, $disallowed_attributes, $article_id)
+  {
+    $config = $this->getConfigSection($site_url);
+    if ($config !== false && !empty($config['keep_css_classes']))
+    {
+      $idx = array_search('class', $disallowed_attributes);
+      if ($idx !== false) {
+        unset($disallowed_attributes[$idx]);
+        Feediron_Logger::get()->log(Feediron_Logger::LOG_VERBOSE, "keeping class attributes for ". $site_url);
+      }
+    }
+    return array($doc, $allowed_elements, $disallowed_attributes);
   }
 
   function array_check($array, $key){

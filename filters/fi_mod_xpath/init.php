@@ -16,9 +16,14 @@ class fi_mod_xpath
     foreach($xpaths as $key=>$xpath){
       Feediron_Logger::get()->log(Feediron_Logger::LOG_VERBOSE, "Perfoming xpath", $xpath);
       $index = 0;
+      $plain_text = false;
       if(is_array($xpath) && array_key_exists('index', $xpath)){
         $index = $xpath['index'];
         $xpath = $xpath['xpath'];
+      }
+      if(is_string($xpath) && substr($xpath, -12) === '->plain_text'){
+        $plain_text = true;
+        $xpath = substr($xpath, 0, -12);
       }
       $entries = $xpathdom->query('(//'.$xpath.')');   // find main DIV according to config
 
@@ -45,6 +50,19 @@ class fi_mod_xpath
       if (!$inner_html){
         //if there's no nested nodes, render the node itself
         $inner_html = $basenode->ownerDocument->saveXML($basenode);
+      }
+      if ($plain_text){
+        $inner_html = html_entity_decode($inner_html, ENT_QUOTES | ENT_XML1, 'UTF-8');
+        // keep block-level breaks as placeholders; strip_tags would eat real <br>
+        $inner_html = preg_replace('#<(?:br(?:\s[^>]*)?/?|/(?:p|div|tr|table|li|h[1-6]))>#i', "\x01BR\x01", $inner_html);
+        // table cells: space separator keeps "label: value" contiguous for filters
+        $inner_html = preg_replace('#</(?:td|th)>#i', ' ', $inner_html);
+        $inner_html = strip_tags($inner_html);
+        $inner_html = preg_replace('/\s+/', ' ', $inner_html);
+        $inner_html = preg_replace('/ ?\x01BR\x01 ?/', '<br>', $inner_html);
+        $inner_html = preg_replace('/(?:<br>){2,}/', '<br>', $inner_html);
+        $inner_html = preg_replace('/^(?:<br>)+|(?:<br>)+$/', '', $inner_html); //???
+        $inner_html = trim($inner_html, " \t\n\r\0\x0B");
       }
       array_push($htmlout, $inner_html);
     }
