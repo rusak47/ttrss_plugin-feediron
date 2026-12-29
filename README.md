@@ -1,11 +1,126 @@
 # FeedIron TT-RSS Plugin <img src="icon.svg" width="80" align="left">
 Reforge your feeds
 
-**Recipes moved to separate [Repository](https://github.com/feediron/feediron-recipes)**
+This is a fork of [FeedIron](https://github.com/feediron/ttrss_plugin-feediron) with `->plain_text` XPath extraction and `keep_css_classes` sanitize hooks, plus a bundled [ss.lv](#sample-recipe-sslv) recipe.
+
+**Community recipes remain in the [recipes repository](https://github.com/feediron/feediron-recipes); this fork adds `recipes/ss.lv.json`.**
 
 About |Table Of Contents
  :---- | --------
-This is a plugin for [Tiny Tiny RSS (tt-rss)](https://tt-rss.org/).<br>It allows you to replace an article's contents by the contents of an element on the linked URL's page<br><br>i.e. create a "full feed".<br><br>Keep up to date by subscribing to the [Commit Feed](https://github.com/feediron/ttrss_plugin-feediron/commits.atom)|<ul><li>[Installation](#installation)</li><li>[Configuration tab](#configuration-tab)</li><ul><li>[Usage](#usage)</li><li>[Filters](#filters)</li><li>[General Options](#general-options)</li><li>[Global Options](#global-options)</li></ul><li>[Testing Tab](#testing-tab)</li><li>[Full configuration example](#full-configuration-example)</li></ul>
+This is a plugin for [Tiny Tiny RSS (tt-rss)](https://tt-rss.org/).<br>It allows you to replace an article's contents by the contents of an element on the linked URL's page<br><br>i.e. create a "full feed".<br><br>Keep up to date by subscribing to the [Commit Feed](https://github.com/feediron/ttrss_plugin-feediron/commits.atom)|<ul><li>[Fork additions](#fork-additions)</li><li>[Sample recipe: SS.lv](#sample-recipe-sslv)</li><li>[Installation](#installation)</li><li>[Configuration tab](#configuration-tab)</li><ul><li>[Usage](#usage)</li><li>[Filters](#filters)</li><li>[General Options](#general-options)</li><li>[Global Options](#global-options)</li></ul><li>[Testing Tab](#testing-tab)</li><li>[Full configuration example](#full-configuration-example)</li></ul>
+
+## Fork additions
+
+This fork adds two options to the XPath filter and ships a recipe for SS.lv.
+
+### `->plain_text` XPath suffix
+
+Append `->plain_text` to any XPath entry to convert the matched HTML into clean
+text. Block-level breaks (`<br>`, `</p>`, `</div>`, `</tr>`, `</table>`,
+`</li>`, `</h1>`..`</h6>`) become `<br>`, table cells are space-separated, all
+other tags are stripped, whitespace is collapsed, and leading/trailing breaks
+are trimmed. Useful when the article body sits inside a markup-heavy container
+and you want readable text.
+
+```json
+"ss.lv": {
+  "type": "xpath",
+  "xpath": [
+    "div[@id='content_main_div']/div[@id='msg_div_msg']->plain_text"
+  ]
+}
+```
+
+### `keep_css_classes`
+
+Set `"keep_css_classes": true` on a feed to preserve `class` attributes on
+sanitized elements. TT-RSS strips `class` during sanitization by default; this
+hook removes `class` from the disallowed-attribute list for that site so CSS
+styling carried by the recipe survives.
+
+```json
+"ss.lv": {
+  "type": "xpath",
+  "xpath": "div[@id='content_main_div']",
+  "keep_css_classes": true
+}
+```
+
+## Sample recipe: SS.lv
+
+The bundled recipe (`recipes/ss.lv.json`) for SS.lv classified ads combines
+several XPath fragments, plain-text extraction, cleanup, attribute stripping,
+and CSS class preservation.
+
+```json
+{
+  "ss.lv": {
+    "type": "xpath",
+    "xpath": [
+      "//*[@id='msg_div_msg']//*[contains(concat(' ',normalize-space(@class),' '),' options_list ')]",
+      "//*[@id='msg_div_msg']//*[contains(concat(' ',normalize-space(@class),' '),' ads_price ')]/ancestor::table[1]",
+      "div[@id='content_main_div']/div[@id='msg_div_preload']",
+      "div[@id='content_main_div']/div[@id='tr_foto']",
+      "div[@id='content_main_div']/div[@id='msg_div_msg']->plain_text"
+    ],
+    "cleanup": [
+      "div[@id='msg_div_map']",
+      "div[@id='tr_cont']"
+    ],
+    "modify": [
+      {
+        "type": "replace",
+        "search": "<div class=\"pic_dv_thumbnail\">",
+        "replace": "<div class=\"material-icons\">"
+      },
+      {
+        "type": "regex",
+        "pattern": "/<a[^>]*>\\s*<img[^>]*octa_logo\\.png[^>]*>\\s*Рассчитать страховку\\s*<\\/a>/iu",
+        "replace": ""
+      },
+      {
+        "type": "regex",
+        "pattern": "/\\s+title=\"[^\"]*\"/i",
+        "replace": ""
+      },
+      {
+        "type": "regex",
+        "pattern": "/\\s+alt=\"[^\"]*\"/i",
+        "replace": ""
+      },
+      {
+        "type": "regex",
+        "pattern": "/\\s+target=\"[^\"]*\"/i",
+        "replace": ""
+      },
+      {
+        "type": "regex",
+        "pattern": "/\\s+referrerpolicy=\"[^\"]*\"/i",
+        "replace": ""
+      },
+      {
+        "type": "regex",
+        "pattern": "/\\s+loading=\"[^\"]*\"/i",
+        "replace": ""
+      },
+      {
+        "type": "regex",
+        "pattern": "/(<div\\b(?=[^>]*\\bid=\"content_sys_div_msg\")[^>]*)\\s+style=\"[^\"]*\"([^>]*>)/i",
+        "replace": "$1$2"
+      }
+    ],
+    "keep_css_classes": true
+  }
+}
+```
+
+Explanations:
+
+- `xpath` array: each entry is fetched and appended to the article body. The first two pull the options list and the price table; the next two pull the photo preload and photo gallery; the last extracts the ad description as plain text so embedded tables and links collapse into readable lines.
+- `->plain_text`: applies only to the description node; keeps `<br>` for block breaks, spaces between table cells, strips everything else.
+- `cleanup`: removes the map block and the contacts table from the assembled HTML.
+- `modify`: replaces the thumbnail wrapper class with `material-icons`, drops the insurance-banner link, strips noisy `title`/`alt`/`target`/`referrerpolicy`/`loading` attributes, and removes inline `style` from the system message div.
+- `keep_css_classes`: retains `class` attributes (`options_list`, `ads_price`, `pic_thumbnail`, ...) so the remaining markup keeps its styling.
 
 ## Installation
 
